@@ -756,6 +756,7 @@ static void RefreshRateCoefficients(const StructEQCData *s, CEQRateCoefficients 
 void CEQPrepareRateCoefficients(const StructEQCData *s, CEQRateCoefficients *c, const CEQUVBRates *uvb){
     InitializeRateCoefficients(s,c,true,uvb);
     RefreshRateCoefficients(s,c,true,NULL);
+    CEQPrepareGrainRecombination(s->T,s->G0,s->Zd,&c->grain);
     if(EQCLibRunParameters.UseCOFormation && s->T <= 1.e4 && s->n[ipCARBON] > 0.0)
         c->molecularCarbon = MolecularCarbonCoefficients(s,uvb);
 }
@@ -777,7 +778,8 @@ CEQFixedChargeLadder CEQHydrogenLadderAtFixedCharge(const StructEQCData *s, cons
         .collision0 = s->nel*c->hydrogen.collision0,
         .external0 = s->X0*(CosmicRayIonizationRateHI(xe) + softXrayRate),
         .recombination1 = s->nel*c->hydrogen.recombination1
-                        + s->n[ipHYDROGEN]*HIIRecombinationRateOnDust(s->T,s->G0,s->nel,s->Zd),
+                        + s->n[ipHYDROGEN]*CEQGrainRecombinationRate(&c->grain,CEQ_GRAIN_HII,
+                                                                     s->T,s->G0,s->nel,s->Zd),
     };
 }
 
@@ -809,7 +811,8 @@ CEQFixedChargeLadder CEQHeliumLadderAtFixedCharge(const StructEQCData *state, co
         .collision0 = ne*c->helium.collision0,
         .external0 = state->X0*(CosmicRayIonizationRateHeI(xe) + softXrayRate),
         .recombination1 = ne*c->helium.recombination1
-                        + nH*HeIIRecombinationRateOnDust(state->T,state->G0,ne,state->Zd),
+                        + nH*CEQGrainRecombinationRate(&c->grain,CEQ_GRAIN_HEII,
+                                                       state->T,state->G0,ne,state->Zd),
         .ionization1 = c->helium.photo1 + ne*c->helium.collision1,
         .recombination2 = ne*c->helium.recombination2,
     };
@@ -836,7 +839,8 @@ CEQIonLadderRates CEQCarbonIonizationRates(const StructEQCData *state, const CEQ
         .ionization0 = c.photo0 + ne*c.collision0
                      + state->X0*(CosmicRayIonizationRateCI(xe) + SoftXrayIonizationRateCI(xe,state->Nt)),
         .recombination1 = ne*c.recombination1
-                        + nH*CIIRecombinationRateOnDust(state->T,state->G0,ne,state->Zd),
+                        + nH*CEQGrainRecombinationRate(coefficients ? &coefficients->grain : NULL,CEQ_GRAIN_CII,
+                                                       state->T,state->G0,ne,state->Zd),
         .ionization1 = c.photo1 + ne*c.collision1,
         .recombination2 = ne*c.recombination2,
     };
@@ -850,7 +854,8 @@ CEQIonLadderRates CEQOxygenIonizationRates(const StructEQCData *state, const CEQ
         .ionization0 = c->oxygen.photo0 + ne*c->oxygen.collision0
                      + state->X0*CosmicRayIonizationRateOI(ne/nH),
         .recombination1 = ne*c->oxygen.recombination1
-                        + nH*OIIRecombinationRateOnDust(state->T,state->G0,ne,state->Zd),
+                        + nH*(0.25*CEQGrainRecombinationRate(&c->grain,CEQ_GRAIN_HII,
+                                                             state->T,state->G0,ne,state->Zd)),
         .ionization1 = c->oxygen.photo1 + ne*c->oxygen.collision1,
         .recombination2 = ne*c->oxygen.recombination2,
     };
@@ -1463,7 +1468,8 @@ int CEQSolveCarbonWithIntervals(StructEQCData *state, double previousCO, double 
         CEQUVBRates uvb;
         const EQCLibStatus status = CEQEvaluateUVBackgroundWithMetallicity(state->NHIuvb,state->Z,&uvb);
         if(status != EQC_SUCCESS) return status;
-        local.carbon = CarbonCoefficients(state,&uvb);
+        /* Zero the unused members, including the grain factors, only on this path. */
+        local = (CEQRateCoefficients){.carbon = CarbonCoefficients(state,&uvb)};
         if(formCO) local.molecularCarbon = MolecularCarbonCoefficients(state,&uvb);
         coefficients = &local;
     }

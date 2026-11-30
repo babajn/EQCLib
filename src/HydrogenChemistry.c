@@ -394,6 +394,7 @@ static EQCLibStatus AdvanceChemistry(StructEQCData *state, double accuracy, bool
         CEQTemperaturePoint temperaturePoint;
         const CEQTemperaturePoint *point = CEQLocateTemperature(state->T,&temperaturePoint) ? &temperaturePoint : NULL;
         CEQRefreshNonEquilibriumRateCoefficients(state,&problem.coefficients,point);
+        CEQPrepareGrainRecombination(state->T,state->G0,state->Zd,&problem.coefficients.grain);
     }
     double derivative[MaxVariables];
     if(ChemistryDerivative(0.0,y,derivative,&problem) != GSL_SUCCESS) return EQC_INVALID_INPUT;

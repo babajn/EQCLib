@@ -1,4 +1,5 @@
 #include "EQCDataStructure.h"
+#include "GrainSurfaceChemistry.h"
 #include "MoleculeChemistry.h"
 #include "TemperatureTable.h"
 #include "UVBackground.h"
@@ -53,6 +54,7 @@ typedef struct {
     bool hasMolecularHydrogen;                              /* Set when H2 formation is on. */
     CEQMolecularHydrogenCoefficients molecularHydrogen;
     CEQMolecularCarbonCoefficients molecularCarbon;
+    CEQGrainRecombinationCoefficients grain;               /* Prepared for T, G0 and Zd. */
 } CEQRateCoefficients;
 void CEQPrepareRateCoefficients(const StructEQCData *state, CEQRateCoefficients *coefficients, const CEQUVBRates *uvb);
 /* During a non-equilibrium update the radiation, columns and elemental totals
@@ -60,6 +62,8 @@ void CEQPrepareRateCoefficients(const StructEQCData *state, CEQRateCoefficients 
 void CEQInitializeChemistryTemperatureTables(void);
 void CEQInitializeNonEquilibriumRateCoefficients(const StructEQCData *state, CEQRateCoefficients *coefficients,
                                                  const CEQUVBRates *uvb);
+/* Refreshes the gas-phase and molecular rates only. A fixed-temperature update
+   prepares the grain factors once; an update that evolves T evaluates them directly. */
 void CEQRefreshNonEquilibriumRateCoefficients(const StructEQCData *state, CEQRateCoefficients *coefficients,
                                               const CEQTemperaturePoint *point);
 H2CollisionalDissociationCoefficients CEQH2DissociationCoefficientsWithTemperatureTable(

@@ -102,7 +102,7 @@ static int SolveOxygenAndSilicon(StructEQCData *state, const CEQHydrogenRates *h
     return CEQSolveIonLadder(state->n[ipSILICON],
         c->silicon.photo0 + ne*c->silicon.collision0
             + X0*(CosmicRayIonizationRateSiI(xe) + SoftXrayIonizationRateSiI(xe,Nt)),
-        ne*c->silicon.recombination1 + nH*SiIIRecombinationRateOnDust(T,G0,ne,Zd),
+        ne*c->silicon.recombination1 + nH*CEQGrainRecombinationRate(&c->grain,CEQ_GRAIN_SIII,T,G0,ne,Zd),
         c->silicon.photo1 + ne*c->silicon.collision1
             + X0*(CosmicRayIonizationRateSiII(xe) + SoftXrayIonizationRateSiII(xe,Nt)),
         ne*c->silicon.recombination2,

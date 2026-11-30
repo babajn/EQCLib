@@ -50,14 +50,70 @@ static double C_HII[]  = {12.25,8.074e-6,1.378,5.087e+2,1.586e-2,0.4723,1.102e-5
 static double C_HeII[] = {5.572,3.185e-7,1.512,5.115e+3,3.903e-7,0.4956,5.494e-7};
 static double C_CII[]  = {45.58,6.089e-3,1.128,4.331e+2,4.845e-2,0.8120,1.333e-4};
 static double C_SiII[] = {2.166,5.678e-8,1.874,4.375e+4,1.635e-6,0.8964,7.538e-5};
-static double RecombinationRateOnDust(double T, double G0, double ne, double Z, double C[7]){
+static double *const GrainRecombinationFits[CEQ_GRAIN_ION_COUNT] = {
+    [CEQ_GRAIN_HII] = C_HII, [CEQ_GRAIN_HEII] = C_HeII, [CEQ_GRAIN_CII] = C_CII, [CEQ_GRAIN_SIII] = C_SiII,
+};
+/* The direct and prepared evaluations share these steps, so both give the same
+   rounding. This relies on the Makefile's -fno-fast-math for this module. */
+static double GrainRecombinationNumerator(double Z, const double C[7]){
+    return 1.e-14*(Z/Zsol)*C[0];
+}
+static double GrainRecombinationRadiation(double T, double G0){
+    return G0*sqrt(T);
+}
+static double GrainRecombinationTemperatureFactor(double T, const double C[7]){
+    return C[3]*pow(T,C[4]);
+}
+static double GrainRecombinationSecondExponent(double T, const double C[7]){
+    return C[2] - C[5] - C[6]*log(T);
+}
+static double GrainRecombinationFromFactors(double numerator, double psi, const double C[7],
+                                            double temperatureFactor, double secondExponent){
+    return numerator/(1.0 + C[1]*(pow(psi,C[2]) + temperatureFactor*pow(psi,secondExponent)));
+}
+static double RecombinationRateOnDust(double T, double G0, double ne, double Z, const double C[7]){
     if(EQCLibRunParameters.UseGrainSurfaceProcesses==false || Z==0.0) return 0.0;
-    double numerator = 1.e-14*(Z/Zsol)*C[0];
+    double numerator = GrainRecombinationNumerator(Z,C);
     if(G0==0.0) return numerator;
     if(ne==0.0) return 0.0;
-    double psi = G0*sqrt(T)/ne;
-    double secondExponent = C[2] - C[5] - C[6]*log(T);
-    return numerator/(1.0 + C[1]*(pow(psi,C[2]) + C[3]*pow(T,C[4])*pow(psi,secondExponent)));
+    double psi = GrainRecombinationRadiation(T,G0)/ne;
+    return GrainRecombinationFromFactors(numerator,psi,C,GrainRecombinationTemperatureFactor(T,C),
+                                         GrainRecombinationSecondExponent(T,C));
+}
+
+void CEQPrepareGrainRecombination(double T, double G0, double Zd, CEQGrainRecombinationCoefficients *grain){
+    /* Leave invalid temperatures to the direct evaluation, which only takes
+       log(T) and pow(T,C4) when the rate needs them. */
+    if(!isfinite(T) || T <= 0.0){
+        *grain = (CEQGrainRecombinationCoefficients){0};
+        return;
+    }
+    *grain = (CEQGrainRecombinationCoefficients){
+        .prepared = true, .enabled = EQCLibRunParameters.UseGrainSurfaceProcesses, .T = T, .G0 = G0, .Zd = Zd
+    };
+    if(!grain->enabled || Zd == 0.0) return;
+    for(int ion = 0; ion < CEQ_GRAIN_ION_COUNT; ion++)
+        grain->numerator[ion] = GrainRecombinationNumerator(Zd,GrainRecombinationFits[ion]);
+    if(G0 == 0.0) return;
+    grain->radiation = GrainRecombinationRadiation(T,G0);
+    for(int ion = 0; ion < CEQ_GRAIN_ION_COUNT; ion++){
+        const double *C = GrainRecombinationFits[ion];
+        grain->temperatureFactor[ion] = GrainRecombinationTemperatureFactor(T,C);
+        grain->secondExponent[ion] = GrainRecombinationSecondExponent(T,C);
+    }
+}
+
+double CEQGrainRecombinationRate(const CEQGrainRecombinationCoefficients *grain, CEQGrainRecombinationIon ion,
+                                 double T, double G0, double ne, double Zd){
+    const double *C = GrainRecombinationFits[ion];
+    if(grain == NULL || !grain->prepared || grain->enabled != EQCLibRunParameters.UseGrainSurfaceProcesses ||
+       grain->T != T || grain->G0 != G0 || grain->Zd != Zd)
+        return RecombinationRateOnDust(T,G0,ne,Zd,C);
+    if(!grain->enabled || Zd == 0.0) return 0.0;
+    if(G0 == 0.0) return grain->numerator[ion];
+    if(ne == 0.0) return 0.0;
+    return GrainRecombinationFromFactors(grain->numerator[ion],grain->radiation/ne,C,
+                                         grain->temperatureFactor[ion],grain->secondExponent[ion]);
 }
 double HIIRecombinationRateOnDust(double T, double G0, double ne, double Z){
     return RecombinationRateOnDust(T,G0,ne,Z,C_HII);
