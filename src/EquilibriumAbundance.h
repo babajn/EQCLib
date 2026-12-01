@@ -96,6 +96,13 @@ typedef struct {
 } CEQFixedChargeLadder;
 CEQFixedChargeLadder CEQHydrogenLadderAtFixedCharge(const StructEQCData *state,
                                                    const CEQRateCoefficients *coefficients, double softXrayRate);
+CEQFixedChargeLadder CEQHydrogenLadderWithGrainAtFixedCharge(const StructEQCData *state,
+    const CEQRateCoefficients *coefficients, double softXrayRate, double hydrogenGrainRate);
+static inline double CEQHydrogenGrainRate(const StructEQCData *state, const CEQRateCoefficients *coefficients)
+{
+    return CEQGrainRecombinationRate(&coefficients->grain,CEQ_GRAIN_HII,
+                                     state->T,state->G0,state->nel,state->Zd);
+}
 CEQFixedChargeLadder CEQHeliumLadderAtFixedCharge(const StructEQCData *state,
                                                  const CEQRateCoefficients *coefficients, double softXrayRate);
 static inline CEQIonLadderRates CEQEvaluateFixedChargeLadder(CEQFixedChargeLadder ladder, double photoionization)
@@ -119,6 +126,9 @@ CEQIonLadderRates CEQCarbonIonizationRates(const StructEQCData *state,
                                          const CEQRateCoefficients *coefficients);
 CEQIonLadderRates CEQOxygenIonizationRates(const StructEQCData *state,
                                          const CEQRateCoefficients *coefficients);
+CEQIonLadderRates CEQOxygenIonizationRatesWithHydrogenGrain(const StructEQCData *state,
+                                                           const CEQRateCoefficients *coefficients,
+                                                           double hydrogenGrainRate);
 
 /* Solve the O ladder with O0/O+ <-> H+/H0 and O++ + H0 charge transfer, and
    rebalance H I/H II. With H2 formation on, every trial H ionization also

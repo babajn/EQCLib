@@ -48,6 +48,10 @@ typedef struct {
     int failure;
 } ChargeSearch;
 
+typedef struct {
+    double softXray, hydrogenGrain;
+} FixedChargeRates;
+
 static bool UsesTwoWayChargeTransfer(void)
 {
     return EQCLibRunParameters.UseHIIRegion && EQCLibRunParameters.UseChargeTransfer;
@@ -83,7 +87,7 @@ static int SolveHelium(StructEQCData *state, const CEQIonLadderRates *helium)
 }
 
 static int SolveOxygenAndSilicon(StructEQCData *state, const CEQHydrogenRates *hydrogen,
-                                CEQIonLadderRates *oxygen, const ChargeSearch *search)
+                                CEQIonLadderRates *oxygen, const ChargeSearch *search, double hydrogenGrainRate)
 {
     const CEQRateCoefficients *c = search->coefficients;
     const double ne = state->nel;
@@ -95,7 +99,7 @@ static int SolveOxygenAndSilicon(StructEQCData *state, const CEQHydrogenRates *h
     const double Nt = state->Nt;
     const double Zd = state->Zd;
 
-    *oxygen = CEQOxygenIonizationRates(state,c);
+    *oxygen = CEQOxygenIonizationRatesWithHydrogenGrain(state,c,hydrogenGrainRate);
     const int status = SolveOxygen(state,hydrogen,oxygen,search);
     if(status != EQC_SUCCESS) return status;
 
@@ -117,12 +121,13 @@ static int SolveHydrogen(StructEQCData *state, const CEQHydrogenRates *rates, co
 
 static int SolveIonsAtFixedCharge(StructEQCData *state, const ChargeSearch *search,
                                   const CEQHydrogenRates *adjustedHydrogen, const CEQIonLadderRates *adjustedHelium,
-                                  double softXrayRate)
+                                  FixedChargeRates rates)
 {
     const CEQRateCoefficients *coefficients = search->coefficients;
     const CEQHydrogenRates hydrogen = adjustedHydrogen ?
         *adjustedHydrogen : CEQEvaluateFixedChargeHydrogenLadder(
-            CEQHydrogenLadderAtFixedCharge(state,coefficients,softXrayRate),coefficients->hydrogen.photo0);
+            CEQHydrogenLadderWithGrainAtFixedCharge(state,coefficients,rates.softXray,rates.hydrogenGrain),
+            coefficients->hydrogen.photo0);
     int status = SolveHydrogen(state,&hydrogen,search);
     if(status == EQC_SUCCESS)
         status = CEQSolveCarbonWithIntervals(state,search->previousCO,search->accuracy,
@@ -133,10 +138,10 @@ static int SolveIonsAtFixedCharge(StructEQCData *state, const ChargeSearch *sear
     if(status == EQC_SUCCESS){
         const CEQIonLadderRates helium = adjustedHelium ?
             *adjustedHelium : CEQEvaluateFixedChargeLadder(
-                CEQHeliumLadderAtFixedCharge(state,coefficients,softXrayRate),coefficients->helium.photo0);
+                CEQHeliumLadderAtFixedCharge(state,coefficients,rates.softXray),coefficients->helium.photo0);
         status = SolveHelium(state,&helium);
         if(status == EQC_SUCCESS)
-            status = SolveOxygenAndSilicon(state,&hydrogen,&oxygen,search);
+            status = SolveOxygenAndSilicon(state,&hydrogen,&oxygen,search,rates.hydrogenGrain);
     }
     /* Check the CO fluxes whenever charge transfer changes H2. Even a small
        change can cross a shielding table boundary. Update H and O again only
@@ -167,11 +172,12 @@ static double SecondaryRateResidual(double previous, double next, double primary
     return scale > 0.0 ? fabs(next-previous)/scale : 0.0;
 }
 
-static int SolveIonsWithUVBSecondaries(StructEQCData *state, ChargeSearch *search, double softXrayRate)
+static int SolveIonsWithUVBSecondaries(StructEQCData *state, ChargeSearch *search, FixedChargeRates fixedRates)
 {
     const CEQRateCoefficients *primary = search->coefficients;
-    const CEQFixedChargeLadder hydrogenLadder = CEQHydrogenLadderAtFixedCharge(state,primary,softXrayRate);
-    const CEQFixedChargeLadder heliumLadder = CEQHeliumLadderAtFixedCharge(state,primary,softXrayRate);
+    const CEQFixedChargeLadder hydrogenLadder = CEQHydrogenLadderWithGrainAtFixedCharge(
+        state,primary,fixedRates.softXray,fixedRates.hydrogenGrain);
+    const CEQFixedChargeLadder heliumLadder = CEQHeliumLadderAtFixedCharge(state,primary,fixedRates.softXray);
     const double hydrogen = CEQEvaluateFixedChargeLadder(hydrogenLadder,primary->hydrogen.photo0).ionization0;
     const double helium = CEQEvaluateFixedChargeLadder(heliumLadder,primary->helium.photo0).ionization0;
     /* One-way exchange lets H and He converge before solving O and CO. Keep
@@ -196,7 +202,7 @@ static int SolveIonsWithUVBSecondaries(StructEQCData *state, ChargeSearch *searc
             status = SolveHydrogen(state,&hydrogenRates,search);
             if(status == EQC_SUCCESS) status = SolveHelium(state,&heliumRates);
         }else{
-            status = SolveIonsAtFixedCharge(state,search,&hydrogenRates,&heliumRates,softXrayRate);
+            status = SolveIonsAtFixedCharge(state,search,&hydrogenRates,&heliumRates,fixedRates);
         }
         if(status != EQC_SUCCESS) return status;
 
@@ -221,7 +227,7 @@ static int SolveIonsWithUVBSecondaries(StructEQCData *state, ChargeSearch *searc
                                                       primary,false);
                 if(status != EQC_SUCCESS) return status;
                 CEQIonLadderRates oxygen;
-                status = SolveOxygenAndSilicon(state,&hydrogenRates,&oxygen,search);
+                status = SolveOxygenAndSilicon(state,&hydrogenRates,&oxygen,search,fixedRates.hydrogenGrain);
                 if(status != EQC_SUCCESS) return status;
             }
             search->seedSecondaryHI = rates.hydrogen;
@@ -248,8 +254,11 @@ static ChargePoint EvaluateCharge(ChargeSearch *search, double electronDensity)
     state.nmol[ipH2] = search->seedH2;
     const double softXrayRate = CEQSoftXrayIonizationRate(
         electronDensity/state.n[ipHYDROGEN],state.Nt,&search->softXrayColumn);
-    const int status = search->hasUVBSecondaries ? SolveIonsWithUVBSecondaries(&state,search,softXrayRate) :
-                                                  SolveIonsAtFixedCharge(&state,search,NULL,NULL,softXrayRate);
+    /* O II uses one quarter of the same H II grain rate. Its inputs stay
+       fixed while this trial solves H, C, He and O at the supplied charge. */
+    const FixedChargeRates rates = {softXrayRate,CEQHydrogenGrainRate(&state,search->coefficients)};
+    const int status = search->hasUVBSecondaries ? SolveIonsWithUVBSecondaries(&state,search,rates) :
+                                                  SolveIonsAtFixedCharge(&state,search,NULL,NULL,rates);
     if(status == EQC_SUCCESS) search->seedH2 = state.nmol[ipH2];
     ChargePoint point = {.density = electronDensity, .status = status};
     if(status != EQC_SUCCESS){

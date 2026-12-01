@@ -771,16 +771,19 @@ void CEQRefreshNonEquilibriumRateCoefficients(const StructEQCData *s, CEQRateCoe
     RefreshRateCoefficients(s,c,false,point);
 }
 
-CEQFixedChargeLadder CEQHydrogenLadderAtFixedCharge(const StructEQCData *s, const CEQRateCoefficients *c,
-                                                   double softXrayRate){
+CEQFixedChargeLadder CEQHydrogenLadderWithGrainAtFixedCharge(const StructEQCData *s, const CEQRateCoefficients *c,
+                                                            double softXrayRate, double hydrogenGrainRate){
     const double xe = s->nel/s->n[ipHYDROGEN];
     return (CEQFixedChargeLadder){
         .collision0 = s->nel*c->hydrogen.collision0,
         .external0 = s->X0*(CosmicRayIonizationRateHI(xe) + softXrayRate),
-        .recombination1 = s->nel*c->hydrogen.recombination1
-                        + s->n[ipHYDROGEN]*CEQGrainRecombinationRate(&c->grain,CEQ_GRAIN_HII,
-                                                                     s->T,s->G0,s->nel,s->Zd),
+        .recombination1 = s->nel*c->hydrogen.recombination1 + s->n[ipHYDROGEN]*hydrogenGrainRate,
     };
+}
+
+CEQFixedChargeLadder CEQHydrogenLadderAtFixedCharge(const StructEQCData *s, const CEQRateCoefficients *c,
+                                                   double softXrayRate){
+    return CEQHydrogenLadderWithGrainAtFixedCharge(s,c,softXrayRate,CEQHydrogenGrainRate(s,c));
 }
 
 CEQHydrogenRates CEQHydrogenIonizationRatesWithCoefficients(const StructEQCData *s,
@@ -847,18 +850,22 @@ CEQIonLadderRates CEQCarbonIonizationRates(const StructEQCData *state, const CEQ
 }
 
 /* Oxygen ladder rates without charge transfer, in s^-1 per ion or atom. */
-CEQIonLadderRates CEQOxygenIonizationRates(const StructEQCData *state, const CEQRateCoefficients *c){
+CEQIonLadderRates CEQOxygenIonizationRatesWithHydrogenGrain(const StructEQCData *state,
+                                                           const CEQRateCoefficients *c,
+                                                           double hydrogenGrainRate){
     const double ne = state->nel;
     const double nH = state->n[ipHYDROGEN];
     return (CEQIonLadderRates){
         .ionization0 = c->oxygen.photo0 + ne*c->oxygen.collision0
                      + state->X0*CosmicRayIonizationRateOI(ne/nH),
-        .recombination1 = ne*c->oxygen.recombination1
-                        + nH*(0.25*CEQGrainRecombinationRate(&c->grain,CEQ_GRAIN_HII,
-                                                             state->T,state->G0,ne,state->Zd)),
+        .recombination1 = ne*c->oxygen.recombination1 + nH*(0.25*hydrogenGrainRate),
         .ionization1 = c->oxygen.photo1 + ne*c->oxygen.collision1,
         .recombination2 = ne*c->oxygen.recombination2,
     };
+}
+
+CEQIonLadderRates CEQOxygenIonizationRates(const StructEQCData *state, const CEQRateCoefficients *c){
+    return CEQOxygenIonizationRatesWithHydrogenGrain(state,c,CEQHydrogenGrainRate(state,c));
 }
 
 typedef struct {
