@@ -64,8 +64,8 @@ static double GrainRecombinationRadiation(double T, double G0){
 static double GrainRecombinationTemperatureFactor(double T, const double C[7]){
     return C[3]*pow(T,C[4]);
 }
-static double GrainRecombinationSecondExponent(double T, const double C[7]){
-    return C[2] - C[5] - C[6]*log(T);
+static double GrainRecombinationSecondExponent(double logT, const double C[7]){
+    return C[2] - C[5] - C[6]*logT;
 }
 static double GrainRecombinationFromFactors(double numerator, double psi, const double C[7],
                                             double temperatureFactor, double secondExponent){
@@ -78,7 +78,7 @@ static double RecombinationRateOnDust(double T, double G0, double ne, double Z, 
     if(ne==0.0) return 0.0;
     double psi = GrainRecombinationRadiation(T,G0)/ne;
     return GrainRecombinationFromFactors(numerator,psi,C,GrainRecombinationTemperatureFactor(T,C),
-                                         GrainRecombinationSecondExponent(T,C));
+                                         GrainRecombinationSecondExponent(log(T),C));
 }
 
 void CEQPrepareGrainRecombination(double T, double G0, double Zd, CEQGrainRecombinationCoefficients *grain){
@@ -96,10 +96,11 @@ void CEQPrepareGrainRecombination(double T, double G0, double Zd, CEQGrainRecomb
         grain->numerator[ion] = GrainRecombinationNumerator(Zd,GrainRecombinationFits[ion]);
     if(G0 == 0.0) return;
     grain->radiation = GrainRecombinationRadiation(T,G0);
+    const double logT = log(T);
     for(int ion = 0; ion < CEQ_GRAIN_ION_COUNT; ion++){
         const double *C = GrainRecombinationFits[ion];
         grain->temperatureFactor[ion] = GrainRecombinationTemperatureFactor(T,C);
-        grain->secondExponent[ion] = GrainRecombinationSecondExponent(T,C);
+        grain->secondExponent[ion] = GrainRecombinationSecondExponent(logT,C);
     }
 }
 
