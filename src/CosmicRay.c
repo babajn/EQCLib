@@ -223,18 +223,18 @@ double TotalCosmicRayHeatingRate(StructEQCData *PhydroPP){
         const double qHI = 6.5 + 26.4*sqrt(xe/(xe + 0.07));
         const double qH2 = CosmicRayHeatingYieldH2(nH);
         // Glover et al. (2010, Table B3): the primary H2 ionization rate is 2 zetaHI.
-        return (PhydroPP->X0*zetaHI) *
+        return (CEQCosmicRayScale(PhydroPP)*zetaHI) *
             (qHI*PhydroPP->natom[ipHYDROGEN] + 2.0*qH2*PhydroPP->nmol[ipH2]) * 1.602176634e-12;
     }
     double xe = PhydroPP->nel/nH;
-    double X0 = PhydroPP->X0;
+    const double cosmicRayScale = CEQCosmicRayScale(PhydroPP);
     if(xe<0.0||xe>=1.0)  return 0.e0;
 
     //return MAX(0.0,1-xe)*nH*zetaHI*(double)E_ELECTRON*EV_TO_ERG;
 
     // ref. Shull & van Steenberg (1985)
     //      eq(4) and eq(A3)(A4)(A5) of Wolfire et al. (1995)
-    return nH*(1-xe)*X0*zetaHI*HeatDepositedForEachPrimaryElectron((double)E_ELECTRON,xe);
+    return nH*(1-xe)*cosmicRayScale*zetaHI*HeatDepositedForEachPrimaryElectron((double)E_ELECTRON,xe);
 }
 
 double TotalCosmicRayHeatingRateFixed(double nH, double X0){

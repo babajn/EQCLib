@@ -355,7 +355,8 @@ static double PhotoionizedOxygenWeight(const StructEQCData *state, const CEQUVBR
     if(photoionization == 0.0) return 0.0;
     const double xe = state->nel/nH;
     const double otherIonization = state->nel*HICollisionalIonizationRate(state->T)
-                                 + state->X0*(CosmicRayIonizationRateHI(xe) + SoftXrayIonizationRateHI(xe,state->Nt));
+                                 + CEQScaleCosmicRayAndSoftXray(state,CosmicRayIonizationRateHI(xe),
+                                                               SoftXrayIonizationRateHI(xe,state->Nt));
     const double ionizedFraction = fmax(0.0,fmin(1.0,state->nion[ipHYDROGEN]/nH));
     const double warm = fmin(1.0,(OxygenTaperEnd-state->T)/(OxygenTaperEnd-OxygenTaperStart));
     return ionizedFraction * (photoionization/(photoionization+otherIonization)) * warm*warm*(3.0-2.0*warm);
@@ -380,7 +381,8 @@ static double NonEquilibriumOxygenWeight(const StructEQCData *state)
 static int CalculateCoolingHeatingRates(StructEQCData *PhydroPP, bool nonEquilibrium, bool lineDiagnostics,
                                         const CEQTemperaturePoint *point, double uvbHeating, const CEQUVBRates *uvb){
 
-    if(PhydroPP == NULL || !isfinite(PhydroPP->T) || PhydroPP->T <= 0.0) return EQC_INVALID_INPUT;
+    if(PhydroPP == NULL || !isfinite(PhydroPP->T) || PhydroPP->T <= 0.0 ||
+       !CEQValidCosmicRayScale(PhydroPP)) return EQC_INVALID_INPUT;
     if(!isfinite(uvbHeating) || uvbHeating < 0.0) return EQC_INVALID_INPUT;
     PhydroPP->L_res = nonEquilibrium ? 0.0 : CoolingRateCIE(PhydroPP);
     if(!isfinite(PhydroPP->L_res)) return EQC_INVALID_INPUT;

@@ -94,7 +94,6 @@ static int SolveOxygenAndSilicon(StructEQCData *state, const CEQHydrogenRates *h
     const double nH = state->n[ipHYDROGEN];
     const double xe = ne/nH;
     const double T = state->T;
-    const double X0 = state->X0;
     const double G0 = state->G0;
     const double Nt = state->Nt;
     const double Zd = state->Zd;
@@ -105,10 +104,10 @@ static int SolveOxygenAndSilicon(StructEQCData *state, const CEQHydrogenRates *h
 
     return CEQSolveIonLadder(state->n[ipSILICON],
         c->silicon.photo0 + ne*c->silicon.collision0
-            + X0*(CosmicRayIonizationRateSiI(xe) + SoftXrayIonizationRateSiI(xe,Nt)),
+            + CEQScaleCosmicRayAndSoftXray(state,CosmicRayIonizationRateSiI(xe),SoftXrayIonizationRateSiI(xe,Nt)),
         ne*c->silicon.recombination1 + nH*CEQGrainRecombinationRate(&c->grain,CEQ_GRAIN_SIII,T,G0,ne,Zd),
         c->silicon.photo1 + ne*c->silicon.collision1
-            + X0*(CosmicRayIonizationRateSiII(xe) + SoftXrayIonizationRateSiII(xe,Nt)),
+            + CEQScaleCosmicRayAndSoftXray(state,CosmicRayIonizationRateSiII(xe),SoftXrayIonizationRateSiII(xe,Nt)),
         ne*c->silicon.recombination2,
         &state->natom[ipSILICON], &state->nion[ipSILICON], &state->nSiIII);
 }
@@ -561,7 +560,7 @@ static int SolveChemicalEquilibrium(StructEQCData *state, double accuracy, const
                                     bool fixedMolecularHydrogen)
 {
     if(!state || !isfinite(accuracy) || accuracy <= 0.0 || accuracy >= 1.0 ||
-            !isfinite(state->T) || state->T <= 0.0) return EQC_INVALID_INPUT;
+            !isfinite(state->T) || state->T <= 0.0 || !CEQValidCosmicRayScale(state)) return EQC_INVALID_INPUT;
 
     const double conditions[] = {state->G0, state->X0, state->NLyn, state->Nt, state->Z, state->Zd};
     for(unsigned int i=0;i<sizeof(conditions)/sizeof(conditions[0]);i++){
@@ -622,7 +621,8 @@ static int SolveChemicalEquilibrium(StructEQCData *state, double accuracy, const
        HIIRegionTest compares it with solves from an ionized seed. */
     if(!search.found && hint.status == EQC_SUCCESS && hint.residual > 0.5 &&
             EQCLibRunParameters.UseHIIRegion && state->NLyn > 0.0 &&
-            !search.hasMolecularChargeCoupling && !search.hasUVBSecondaries && state->X0 == 0.0 &&
+            !search.hasMolecularChargeCoupling && !search.hasUVBSecondaries &&
+            state->X0 == 0.0 && CEQCosmicRayScale(state) == 0.0 &&
             (!EQCLibRunParameters.UseGrainSurfaceProcesses || state->Zd == 0.0))
         SearchPhotoionizedCharge(&search,hint,maximumCharge);
     if(!search.found){
