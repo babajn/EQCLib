@@ -407,7 +407,7 @@ static void RefreshMolecularHydrogenCoefficients(const StructEQCData *state,
 static CEQMolecularHydrogenCoefficients MolecularHydrogenRadiationCoefficients(const StructEQCData *state){
     return (CEQMolecularHydrogenCoefficients){
         .dustShielding = DustShieldingFactorFUV(state->Nt,state->Zd),
-        .cosmicRayDissociation = CEQH2CosmicRayDissociationRate(state->X0),
+        .cosmicRayDissociation = CEQH2CosmicRayDissociationRate(CEQCosmicRayScale(state)),
     };
 }
 
@@ -776,7 +776,7 @@ CEQFixedChargeLadder CEQHydrogenLadderWithGrainAtFixedCharge(const StructEQCData
     const double xe = s->nel/s->n[ipHYDROGEN];
     return (CEQFixedChargeLadder){
         .collision0 = s->nel*c->hydrogen.collision0,
-        .external0 = s->X0*(CosmicRayIonizationRateHI(xe) + softXrayRate),
+        .external0 = CEQScaleCosmicRayAndSoftXray(s,CosmicRayIonizationRateHI(xe),softXrayRate),
         .recombination1 = s->nel*c->hydrogen.recombination1 + s->n[ipHYDROGEN]*hydrogenGrainRate,
     };
 }
@@ -812,7 +812,7 @@ CEQFixedChargeLadder CEQHeliumLadderAtFixedCharge(const StructEQCData *state, co
     const double xe = ne/nH;
     return (CEQFixedChargeLadder){
         .collision0 = ne*c->helium.collision0,
-        .external0 = state->X0*(CosmicRayIonizationRateHeI(xe) + softXrayRate),
+        .external0 = CEQScaleCosmicRayAndSoftXray(state,CosmicRayIonizationRateHeI(xe),softXrayRate),
         .recombination1 = ne*c->helium.recombination1
                         + nH*CEQGrainRecombinationRate(&c->grain,CEQ_GRAIN_HEII,
                                                        state->T,state->G0,ne,state->Zd),
@@ -840,7 +840,8 @@ CEQIonLadderRates CEQCarbonIonizationRates(const StructEQCData *state, const CEQ
     const double xe = ne/nH;
     return (CEQIonLadderRates){
         .ionization0 = c.photo0 + ne*c.collision0
-                     + state->X0*(CosmicRayIonizationRateCI(xe) + SoftXrayIonizationRateCI(xe,state->Nt)),
+                     + CEQScaleCosmicRayAndSoftXray(state,CosmicRayIonizationRateCI(xe),
+                                                    SoftXrayIonizationRateCI(xe,state->Nt)),
         .recombination1 = ne*c.recombination1
                         + nH*CEQGrainRecombinationRate(coefficients ? &coefficients->grain : NULL,CEQ_GRAIN_CII,
                                                        state->T,state->G0,ne,state->Zd),
@@ -857,7 +858,7 @@ CEQIonLadderRates CEQOxygenIonizationRatesWithHydrogenGrain(const StructEQCData 
     const double nH = state->n[ipHYDROGEN];
     return (CEQIonLadderRates){
         .ionization0 = c->oxygen.photo0 + ne*c->oxygen.collision0
-                     + state->X0*CosmicRayIonizationRateOI(ne/nH),
+                     + CEQCosmicRayScale(state)*CosmicRayIonizationRateOI(ne/nH),
         .recombination1 = ne*c->oxygen.recombination1 + nH*(0.25*hydrogenGrainRate),
         .ionization1 = c->oxygen.photo1 + ne*c->oxygen.collision1,
         .recombination2 = ne*c->oxygen.recombination2,
@@ -1073,7 +1074,7 @@ void EquilibriumHydrogenFractionalAbundance(StructEQCData *PhydroPP){
     if(power > 0.0)
         dnHI_phot += CEQDepositPhotoelectrons(PhydroPP,0.0,power).ionizationHI;
     double dnHI_coli  = ne*HICollisionalIonizationRate(T);
-    double dnHI_cr    = X0*CosmicRayIonizationRateHI(xe);
+    double dnHI_cr    = CEQCosmicRayScale(PhydroPP)*CosmicRayIonizationRateHI(xe);
     double dnHI_xr    = X0*SoftXrayIonizationRateHI(xe,Ntot);
     double dnHII_rec  = ne*HIIRecombinationRate(T);
     double dnHII_dust = nH*HIIRecombinationRateOnDust(T,G0,ne,Zd); 
@@ -1083,7 +1084,7 @@ void EquilibriumHydrogenFractionalAbundance(StructEQCData *PhydroPP){
         double dnH2_form  = nH*H2FormationRate(T,Zd,Tdust);
         double dnH2_diss  = H2PhotoDissociationRate(G0,Ntot,Nh2,b5,Zd);
         double dnH2_dest  = H2CollisionalDissociationRate(T,nH,nHI,nH2,ne);
-        double H2toHI     = dnH2_form/(dnH2_diss + CEQH2CosmicRayDissociationRate(X0) + dnH2_dest);
+        double H2toHI     = dnH2_form/(dnH2_diss + CEQH2CosmicRayDissociationRate(CEQCosmicRayScale(PhydroPP)) + dnH2_dest);
         double HIItoHt    = MIN(1.0,HIItoHI/(HIItoHI+2*H2toHI+1.0));
         double HItoHt     = MIN(1.0,1.0    /(HIItoHI+2*H2toHI+1.0));
         fHII = HIItoHt;
@@ -1146,7 +1147,7 @@ void EquilibriumHeliumFractionalAbundance(StructEQCData *PhydroPP){
     if(power > 0.0)
         dnHeI_phti += CEQDepositPhotoelectrons(PhydroPP,0.0,power).ionizationHeI;
     double dnHeI_coli   = ne*HeICollisionalIonizationRate(T);
-    double dnHeI_cr     = X0*CosmicRayIonizationRateHeI(xe);
+    double dnHeI_cr     = CEQCosmicRayScale(PhydroPP)*CosmicRayIonizationRateHeI(xe);
     double dnHeI_xr     = X0*SoftXrayIonizationRateHeI(xe,Ntot);
     double dnHeII_rec   = ne*(HeIIRecombinationRate(T) + HeIIDielectronicRecombinationRate(T));
     double dnHeII_dust  = nH*HeIIRecombinationRateOnDust(T,G0,ne,Zd); 
@@ -1217,13 +1218,12 @@ void EquilibriumOxygenFractionalAbundance(StructEQCData *PhydroPP){
     double T      = PhydroPP->T;
     double NLyn   = PhydroPP->NLyn;
     double G0     = PhydroPP->G0;
-    double X0     = PhydroPP->X0;
     double Zd     = PhydroPP->Zd;
     double xe     = ne/nH;
     
     double dnOI_phti   = OIPhotoionizationRate(NLyn) + uvb.metalIonization[CEQ_UVB_OI];
     double dnOI_coli   = ne*OICollisionalIonizationRate(T);
-    double dnOI_cr     = X0*CosmicRayIonizationRateOI(xe);
+    double dnOI_cr     = CEQCosmicRayScale(PhydroPP)*CosmicRayIonizationRateOI(xe);
     double dnOI_xr     = 0.e0;
     double dnOII_rec   = ne*OIIRecombinationRate(T);
     double dnOII_dust  = nH*OIIRecombinationRateOnDust(T,G0,ne,Zd);
@@ -1648,7 +1648,7 @@ void EquilibriumCarbonFractionalAbundance(StructEQCData *PhydroPP){
         else            dnCI_phti = CIPhotoionizationRate(NLyn);
         dnCI_phti += uvb.metalIonization[CEQ_UVB_CI];
         double dnCI_coli  = ne*CICollisionalIonizationRate(T);
-        double dnCI_cr    = X0*CosmicRayIonizationRateCI(xe);
+        double dnCI_cr    = CEQCosmicRayScale(PhydroPP)*CosmicRayIonizationRateCI(xe);
         double dnCI_xr    = X0*SoftXrayIonizationRateCI(xe,Ntot);
         double dnCII_rec  = ne*CIIRecombinationRate(T);
         double dnCII_dust = nH*CIIRecombinationRateOnDust(T,G0,ne,Zd); 
@@ -1699,14 +1699,14 @@ void EquilibriumSiliconFractionalAbundance(StructEQCData *PhydroPP){
 
     double dnSiI_phti   = SiIPhotoionizationRate(NLyn) + uvb.metalIonization[CEQ_UVB_SI_I];
     double dnSiI_coli   = ne*SiICollisionalIonizationRate(T);
-    double dnSiI_cr     = X0*CosmicRayIonizationRateSiI(xe);
+    double dnSiI_cr     = CEQCosmicRayScale(PhydroPP)*CosmicRayIonizationRateSiI(xe);
     double dnSiI_xr     = X0*SoftXrayIonizationRateSiI(xe,Ntot);
     double dnSiII_rec   = ne*SiIIRecombinationRate(T);
     double dnSiII_dust  = nH*SiIIRecombinationRateOnDust(T,G0,ne,Zd); 
 
     double dnSiII_phti  = SiIIPhotoionizationRate(NLyn) + uvb.metalIonization[CEQ_UVB_SI_II];
     double dnSiII_coli  = ne*SiIICollisionalIonizationRate(T);
-    double dnSiII_cr    = X0*CosmicRayIonizationRateSiII(xe);
+    double dnSiII_cr    = CEQCosmicRayScale(PhydroPP)*CosmicRayIonizationRateSiII(xe);
     double dnSiII_xr    = X0*SoftXrayIonizationRateSiII(xe,Ntot);
     double dnSiIII_rec  = ne*SiIIIRecombinationRate(T);
     double dnSiIII_dust = 0.e0; // OK

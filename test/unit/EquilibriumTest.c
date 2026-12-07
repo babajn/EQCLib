@@ -178,16 +178,16 @@ static void CheckFailureStatus(void)
 static void CheckSoftXrayRates(void)
 {
     const double column = 1.0e20;
-    const double fractions[] = {1.0e-4,0.01,0.1,0.3,0.5,1.0};
+    const double fractions[] = {1.0e-4,0.01,0.1,0.3,0.5,0.75,1.0,1.17};
     /* Reference values from the Wolfire fits before changing the xe cutoff. */
     const double ionization[] = {1.8686041205017047e-18,1.6249656997064237e-18,7.0502336080631525e-19,
-                                 3.9547076063063309e-19,2.9052818252857640e-19,0.0};
+                                 3.9547076063063309e-19,2.9052818252857640e-19,0.0,0.0,0.0};
     const double heating[] = {2.4604560942189459e-29,8.4246736965932879e-29,1.2521300789597018e-28,
-                              1.4368194436389935e-28,1.5144896889158104e-28,1.6080426300601547e-28};
+                              1.4368194436389935e-28,1.5144896889158104e-28,7.8552782481542933e-29,0.0,0.0};
     for(size_t i=0; i<sizeof(fractions)/sizeof(fractions[0]); i++){
         const double xe = fractions[i];
         StructEQCData state = {.Nt=column, .X0=1.0, .nel=xe, .n={1.0}};
-        assert(fabs(TotalSoftXrayHeatingRate(&state)/heating[i]-1.0) < 1.0e-12);
+        assert(fabs(TotalSoftXrayHeatingRate(&state)-heating[i]) <= 1.0e-12*heating[i]);
         double expected = ionization[i];
 #ifndef EQC_LEGACY_XRAY_CUTOFF
         if(xe == 0.3) expected *= 0.5;
@@ -198,6 +198,21 @@ static void CheckSoftXrayRates(void)
         assert(SoftXrayIonizationRateHeI(xe,column) == rate);
     }
     assert(SoftXrayIonizationRateHI(nextafter(0.5,INFINITY),column) == 0.0);
+    StructEQCData state = {.Nt=column, .X0=1.0, .n={1.0}};
+    const double heatingStep = 1.0e-6;
+    state.nel = 0.5-heatingStep;
+    const double leftHeating = TotalSoftXrayHeatingRate(&state);
+    state.nel = 0.5;
+    const double joinHeating = TotalSoftXrayHeatingRate(&state);
+    state.nel = 0.5+heatingStep;
+    const double rightHeating = TotalSoftXrayHeatingRate(&state);
+    assert(fabs((rightHeating-joinHeating)-(joinHeating-leftHeating)) <=
+           1.0e-3*fabs(joinHeating-leftHeating));
+    state.nel = 1.0-heatingStep;
+    const double nearEndHeating = TotalSoftXrayHeatingRate(&state);
+    state.nel = 1.0-0.5*heatingStep;
+    const double nearerEndHeating = TotalSoftXrayHeatingRate(&state);
+    assert(nearerEndHeating > 0.0 && fabs(nearEndHeating/nearerEndHeating-4.0) < 1.0e-3);
 #ifndef EQC_LEGACY_XRAY_CUTOFF
     const double step = 1.0e-6;
     const double atStart = SoftXrayIonizationRateHI(0.1,column);

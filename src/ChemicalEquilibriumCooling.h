@@ -26,6 +26,7 @@ extern "C" {
 //#include "CoolingCIE.h"
 //#include "HIIregionLineCooling.h"
 
+#define EQCLIB_HAS_SEPARATE_COSMIC_RAY_SCALE 1
 #define EQC_DIAGNOSTIC_DIRECTORY "./EQCooling"
 
 extern struct StructEQCLibParameters_tag{
@@ -132,8 +133,9 @@ void EQCLibSetRunParamCosmicRayIonization(bool Use);
    or reaction rates. Set only outside cell evaluations. An invalid value
    leaves the current model intact. */
 EQCLibStatus EQCLibSetRunParamCosmicRayHeatingModel(EQCLibCosmicRayHeatingModel model);
-/* Effective neutral dissociation H2 -> 2 H I, in s^-1 per molecule at X0 = 1.
-   The rate is multiplied by X0 when cosmic rays are enabled. The default is
+/* Effective neutral dissociation H2 -> 2 H I, in s^-1 per molecule at unit
+   cosmic-ray scale. The cell scale is applied when cosmic rays are enabled.
+   The default is
    zero. Invalid (negative or non-finite) inputs leave the setting intact.
    Change the setting only when no evaluations are running. */
 EQCLibStatus EQCLibSetRunParamH2CosmicRayDissociationRate(double rateAtUnitX0);

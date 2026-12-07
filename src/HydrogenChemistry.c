@@ -5,6 +5,7 @@
 #include <gsl/gsl_odeiv2.h>
 #include "ChemicalEquilibriumCooling.h"
 #include "CoolingHeatingRates.h"
+#include "CosmicRay.h"
 #include "EquilibriumAbundance.h"
 #include "PhotoelectronDeposition.h"
 
@@ -305,7 +306,7 @@ typedef enum { FixedHydrogen, FixedHydrogenHelium, FixedHydrogenHeliumOxygen } F
 static EQCLibStatus AdvanceChemistry(StructEQCData *state, double accuracy, bool evolveEnergy, FixedTemperatureNetwork network)
 {
     if(!state || !isfinite(accuracy) || accuracy <= 0.0 || accuracy >= 1.0 ||
-       !isfinite(state->dt) || state->dt < 0.0)
+       !isfinite(state->dt) || state->dt < 0.0 || !CEQValidCosmicRayScale(state))
         return EQC_INVALID_INPUT;
     if(evolveEnergy ? (!isfinite(state->U) || state->U <= 0.0 ||
                        !isfinite(state->Rho) || state->Rho <= 0.0 || !ValidRate(state->Z)) :
@@ -351,7 +352,8 @@ static EQCLibStatus AdvanceChemistry(StructEQCData *state, double accuracy, bool
                                  (nC > 0.0 && uvb.metalIonization[CEQ_UVB_CI] > 0.0);
     /* Without an ion source, zero charge is an invariant of this network.
        Keep finite-difference perturbations from seeding electron reactions. */
-    const bool chargeFree = !hasUVBIonization && uvb.metalPowerHigh == 0.0 && state->NLyn == 0.0 && state->X0 == 0.0 &&
+    const bool chargeFree = !hasUVBIonization && uvb.metalPowerHigh == 0.0 && state->NLyn == 0.0 &&
+                            state->X0 == 0.0 && CEQCosmicRayScale(state) == 0.0 &&
                             (nC == 0.0 || state->G0 == 0.0) && nHII == 0.0 &&
                             state->nion[ipOXYGEN] == 0.0 && state->nOIII == 0.0 &&
                             state->nion[ipHELIUM] == 0.0 && state->nHeIII == 0.0 &&

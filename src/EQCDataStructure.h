@@ -35,7 +35,7 @@ typedef struct StructEQCData_tag{
     double Zd;          // Dust/Gas mass ratio
     double NLyn;        // Lymann photons (>13.6 eV) flux [/s/cm^2]
     double G0;          // FUV
-    double X0;          // XR & CR
+    double X0;          // Soft X-ray scale and default cosmic-ray scale.
     double Nt;          // [H/cm^2]
     //double Kernel;      // Size of kernel. 0<- rij/Kernel ->2
     double MeanMolecularWeight;
@@ -87,5 +87,9 @@ typedef struct StructEQCData_tag{
        false, that term uses the solar mixture scaled by Z as before. */
     double nCIESupplement[EQC_CIE_SUPPLEMENT_COUNT];
     bool useCIESupplementAbundances;
+    /* When false, X0 also scales cosmic rays. A true flag allows a separate
+       finite, nonnegative cosmicRayScale, including zero. */
+    bool useCosmicRayScale;
+    double cosmicRayScale;
 } StructEQCData;
 #endif

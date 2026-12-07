@@ -111,13 +111,19 @@ double SoftXrayIonizationRateSiII(double xe, double Ntot){
 /// Soft X-ray ionization heating per H [erg/s/H]
 static double SoftXrayHeatingRateBody(double xe, double Ntot){
     // eq(A9)(A10) of Wolfire et al. (1995)
-    //// note: this fitting formula might be obtained in the equilibrium state (Wolfire et al. 1995)
-    if(xe<=0.0) return 0.0;
-    //if(xe>0.5)  return 0.e0;
-    double p1 = MAX(-0.3,log10(1.e-18*Ntot));
-    double p2 = log10(xe);
-    double f6 = 0.990 + (-2.74e-3 + 1.13e-3*p2)*p2;
-    return pow(10.0,f6*(-26.5+(-0.920+5.89e-2*p1)*p1) + f6*0.96*exp(-SQ((p1-0.38)/0.87))); // [erg/s]
+    const double taperStart = 0.5;
+    const double taperEnd = 1.0;
+    if(xe <= 0.0 || xe >= taperEnd) return 0.0;
+    const double p1 = MAX(-0.3,log10(1.e-18*Ntot));
+    const double p2 = log10(xe);
+    const double f6 = 0.990 + (-2.74e-3 + 1.13e-3*p2)*p2;
+    const double heating = pow(10.0,f6*(-26.5+(-0.920+5.89e-2*p1)*p1)
+                                + f6*0.96*exp(-SQ((p1-0.38)/0.87)));
+    if(xe <= taperStart) return heating;
+
+    // Continue the neutral-gas fit smoothly to zero above its calibrated range.
+    const double remaining = (taperEnd - xe) / (taperEnd - taperStart);
+    return heating * SQ(remaining) * (3.0 - 2.0*remaining);
 }
 
 /// Soft X-ray heating [erg/cc/s]

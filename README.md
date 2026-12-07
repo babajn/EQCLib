@@ -141,6 +141,8 @@ uvb_column_bottom = 1e18
 公開 API は [ChemicalEquilibriumCooling.h](src/ChemicalEquilibriumCooling.h) にあります。ホストコードを `libEQCLib.a`、`libgsl`、`libgslcblas`、`libm` とリンクします。
 粒子の状態は [EQCDataStructure.h](src/EQCDataStructure.h) の `StructEQCData` で渡し、ステータスを返す API では `EQC_SUCCESS` で成功を判定します。
 
+宇宙線の電離・加熱・H₂ 解離と軟 X 線は、既定ではセルの `X0` で規格化します。`useCosmicRayScale = true` にすると、宇宙線には独立した `cosmicRayScale`（有限かつ 0 以上）を使います。軟 X 線は引き続き `X0` を使います。セルをゼロ初期化するか、この追加フィールドを初期化してください。構造体のサイズが変わるため、利用側とライブラリを同じヘッダーで再ビルドしてください。 [宇宙線の反応と加熱](docs/physics.md#宇宙線)
+
 ### 共通 API での設定と時間更新
 
 ASURA などのホストコードでは、起動時に設定を読み込み、粒子ごとの冷却更新を `EQCLibTryAdvanceCell` に接続します。この接続を一度行えば、以降はホストの設定ファイルの1項目でモードを選べます。このリポジトリの単一セル実行例 `eqclib-cell` も同じ更新 API を使います。ASURA への接続はホスト側で行います。
