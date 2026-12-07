@@ -735,6 +735,39 @@ static void CheckCIEInterpolation(void)
     EQCLibSetRunParamCIEResonanceCooling(false);
 }
 
+static void CheckCIESupplementAbundances(void)
+{
+    EQCLibSetRunParamCIEResonanceCooling(true);
+    StructEQCData state = HydrogenState(10.0,1.0e8,1.0,0.0);
+    state.Z = ASPLUND_2009_SOLAR_METALLICITY;
+    const double solarLogAbundance[] = {7.83,7.93,7.60,7.12,6.34,7.50};
+    const double coefficients[] = {8.77e-22,2.26e-21,4.00e-21,1.12e-20,2.71e-20,4.39e-20};
+    const double solar = CoolingRateCIE(&state);
+    assert(solar > 0.0);
+    state.useCIESupplementAbundances = true;
+    assert(CoolingRateCIE(&state) == 0.0);
+    assert(CEQNonEquilibriumCoolingRateCIE(&state) == 0.0);
+
+    double expected = 0.0;
+    for(int i=0;i<EQC_CIE_SUPPLEMENT_COUNT;i++){
+        state.nCIESupplement[i] = state.n[ipHYDROGEN]*pow(10.0,solarLogAbundance[i]-12.0);
+        expected += state.nel*state.nCIESupplement[i]*coefficients[i];
+        CheckRelative(CoolingRateCIE(&state),expected,1.0e-12);
+        CheckRelative(CEQNonEquilibriumCoolingRateCIE(&state),expected,1.0e-12);
+    }
+    CheckRelative(CoolingRateCIE(&state),solar,1.0e-12);
+
+    expected -= state.nel*state.nCIESupplement[EQC_CIE_FE]*coefficients[EQC_CIE_FE];
+    state.nCIESupplement[EQC_CIE_FE] = 0.0;
+    CheckRelative(CoolingRateCIE(&state),expected,1.0e-12);
+    CheckRelative(CEQNonEquilibriumCoolingRateCIE(&state),expected,1.0e-12);
+    state.nCIESupplement[EQC_CIE_FE] = -1.0;
+    assert(isnan(CoolingRateCIE(&state)));
+    state.nCIESupplement[EQC_CIE_FE] = NAN;
+    assert(isnan(CEQNonEquilibriumCoolingRateCIE(&state)));
+    EQCLibSetRunParamCIEResonanceCooling(false);
+}
+
 static void CheckOxygenCoolingTransition(void)
 {
     const double temperatures[] = {14999.0,15000.0,15001.0,20000.0,24999.0,25000.0,25001.0,1.0e7};
@@ -970,6 +1003,7 @@ int main(int argc, char **argv)
     CheckCarbonCMBExchange();
     CheckMixedThermochemistry();
     CheckCIEInterpolation();
+    CheckCIESupplementAbundances();
     CheckOxygenCoolingTransition();
     CheckIlluminatedOxygenCoolingTransition();
     CheckOxygenCoolingAfterTurnOff();

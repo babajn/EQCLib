@@ -79,6 +79,8 @@ static EQCLibStatus SetInitialHydroDataWolfireTest(double G0, double Nt, double 
 
     /* The input Z uses the legacy solar scale for gas abundances. */
     PhydroPP->Z  = ASPLUND_2009_SOLAR_METALLICITY*(Z/Zsol);
+    PhydroPP->useCIESupplementAbundances = false;
+    memset(PhydroPP->nCIESupplement,0,sizeof(PhydroPP->nCIESupplement));
     PhydroPP->G0 = G0;
     PhydroPP->Nt = Nt;  // [H/cm2]
     PhydroPP->X0 = X0;

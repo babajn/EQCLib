@@ -39,9 +39,11 @@ def main():
     silicon_t, silicon = read_element("Si", 17)
     grids = [carbon_t, oxygen_t, silicon_t]
     untracked = [0.0]*len(carbon_t)
+    individual = []
     for element, log_eps, columns in UNTRACKED:
         grid, cie = read_element(element, columns)
         grids.append(grid)
+        individual.append((element, cie))
         abundance = 10.0**(log_eps-12.0)
         untracked = [total + abundance*value for total, value in zip(untracked, cie)]
     if (any(grid != carbon_t for grid in grids)
@@ -65,6 +67,9 @@ def main():
     print("/* Sum over the untracked elements of (n_X/n_H) Lambda_X for the solar mixture of")
     print(f"   Asplund et al. (2009), log eps = {names}. It multiplies n_e n_H Z/Z_sun. */")
     write_array("CoolingTableCIELogLambdaUntrackedSolar", untracked)
+    for element, values in individual:
+        print()
+        write_array(f"CoolingTableCIELogLambda{element}", values)
 
 
 if __name__ == "__main__":

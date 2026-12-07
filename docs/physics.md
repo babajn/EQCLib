@@ -329,10 +329,12 @@ O II の遷移確率には Zeippen (1982)、O III には Froese Fischer & Tachie
 
 ### 元素別 CIE 冷却と酸素輝線の切り替え
 
-衝突電離平衡（CIE）では、光学的に薄い低密度ガスに対する温度別の金属冷却係数を使います。C・O・Si は入力の気相核数密度 `n(X)`、補完の N・Ne・Mg・S・Ca・Fe は太陽組成と `Z` を使います。係数の単位は erg cm³ s⁻¹です。補完係数は太陽組成の水素核1個あたりに換算済みです。 [ダスト量と気相元素量](#ダスト量と気相元素量) · [Gnat & Ferland (2012) の元素別 CIE 係数][gf12] · [Asplund et al. (2009) の太陽組成][asplund] · [テーブル生成](../data/GnatFerland2012/generate_cie_table.py) · [CIE 冷却の実装](../src/CoolingCIE.c#L72)
+衝突電離平衡（CIE）では、光学的に薄い低密度ガスに対する温度別の金属冷却係数を使います。C・O・Si には入力の気相核数密度 `n(X)` を使います。`useCIESupplementAbundances` が真の場合、補完の N・Ne・Mg・S・Ca・Fe にも `nCIESupplement` の気相核数密度を使います。補完元素の入力がない場合は、太陽組成と `Z` から補完項を求めます。係数の単位は erg cm³ s⁻¹です。 [ダスト量と気相元素量](#ダスト量と気相元素量) · [Gnat & Ferland (2012) の元素別 CIE 係数][gf12] · [Asplund et al. (2009) の太陽組成][asplund] · [テーブル生成](../data/GnatFerland2012/generate_cie_table.py) · [CIE 冷却の実装](../src/CoolingCIE.c)
 
 ```text
-L_CIE = ne [ Σ_(X=C,O,Si) n(X) Λ_X(T) + nH (Z/0.0134) w_extra(T) Λ_extra,solar(T) ]
+L_CIE = ne [ Σ_(X=C,O,Si) n(X) Λ_X(T) + w_extra(T) L_extra(T) ]
+L_extra = Σ_(X=N,Ne,Mg,S,Ca,Fe) n(X) Λ_X(T)           （個別の気相組成を指定）
+L_extra = nH (Z/0.0134) Λ_extra,solar(T)             （太陽組成を使用）
 ```
 
 `w_extra` は 10⁴ K 以下で0、10⁵ K 以上で1です。間は `s = log10(T/10⁴)` の `S(s) = s²(3−2s)` を使います。物理的な全金属質量分率を `Z` に渡します。旧基準 0.019 での太陽比は `Z = 0.0134 (Z_old/0.019)` に換算します。単一セルの実行例 `eqclib-cell` では `Z = 0.0134 (O/H)/10⁻³·³¹` とし、非平衡モードで CIE を有効にします。 [補完項と基準金属量](../src/CoolingCIE.c#L61) · [定数](../src/Constants.h#L100) · [単一セルの金属量](../src/CellRunner.c)

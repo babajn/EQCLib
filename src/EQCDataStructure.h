@@ -1,5 +1,12 @@
 #ifndef __EQCDATASTRUCTURE_H_INCLUDED__
 #define __EQCDATASTRUCTURE_H_INCLUDED__
+#include <stdbool.h>
+
+enum EQCCIESupplementElement {
+    EQC_CIE_N, EQC_CIE_NE, EQC_CIE_MG, EQC_CIE_S, EQC_CIE_CA, EQC_CIE_FE,
+    EQC_CIE_SUPPLEMENT_COUNT
+};
+
 typedef struct StructEQCData_tag{
     int GlobalID;
     double t;
@@ -75,5 +82,10 @@ typedef struct StructEQCData_tag{
 
     double NHIuvb[2];    // H I column to each face of the slab [cm^-2]; zero is optically thin.
     double H_UVB;       // UV background photoionization heating [erg/s/cc].
+
+    /* Gas-phase nuclei cm^-3 for the supplementary CIE term. If the flag is
+       false, that term uses the solar mixture scaled by Z as before. */
+    double nCIESupplement[EQC_CIE_SUPPLEMENT_COUNT];
+    bool useCIESupplementAbundances;
 } StructEQCData;
 #endif

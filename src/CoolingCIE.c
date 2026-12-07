@@ -7,16 +7,23 @@
 #include "CoolingTableGnatFerland.h"
 #include "CoolingCIE.h"
 
-/* Tracked elements use the cell number densities. The last table holds
-   N, Ne, Mg, S, Ca and Fe for the Asplund et al. (2009) solar mixture per H nucleus
-   and is scaled by Z / ASPLUND_2009_SOLAR_METALLICITY. */
-enum { TrackedElementCount = 3, CoolingTableCount = TrackedElementCount+1, UntrackedTable = TrackedElementCount };
+/* Keep the summed solar table for callers that do not supply individual abundances. */
+enum {
+    TrackedElementCount = 3, UntrackedTable = TrackedElementCount,
+    SupplementTable = UntrackedTable+1, CoolingTableCount = SupplementTable+EQC_CIE_SUPPLEMENT_COUNT
+};
 static const int CoolingElement[TrackedElementCount] = {ipCARBON,ipOXYGEN,ipSILICON};
 static const double *const TableLogLambda[CoolingTableCount] = {
     CoolingTableCIELogLambdaCarbon,
     CoolingTableCIELogLambdaOxygen,
     CoolingTableCIELogLambdaSilicon,
-    CoolingTableCIELogLambdaUntrackedSolar
+    [UntrackedTable] = CoolingTableCIELogLambdaUntrackedSolar,
+    [SupplementTable+EQC_CIE_N] = CoolingTableCIELogLambdaN,
+    [SupplementTable+EQC_CIE_NE] = CoolingTableCIELogLambdaNe,
+    [SupplementTable+EQC_CIE_MG] = CoolingTableCIELogLambdaMg,
+    [SupplementTable+EQC_CIE_S] = CoolingTableCIELogLambdaS,
+    [SupplementTable+EQC_CIE_CA] = CoolingTableCIELogLambdaCa,
+    [SupplementTable+EQC_CIE_FE] = CoolingTableCIELogLambdaFe,
 };
 
 static bool CoolingTableInitialized;
@@ -71,6 +78,21 @@ static double UntrackedCoolingWeight(double logT)
     const double s = logT-4.0;
     return s*s*(3.0-2.0*s);
 }
+
+static double SupplementCooling(const StructEQCData *state, gsl_spline *const spline[],
+                                double logT, gsl_interp_accel *accel)
+{
+    double cooling = 0.0;
+    for(int i=0;i<EQC_CIE_SUPPLEMENT_COUNT;i++){
+        const double density = state->nCIESupplement[i];
+        if(!isfinite(density) || density < 0.0) return NAN;
+        if(density > 0.0){
+            const double logLambda = gsl_spline_eval(spline[SupplementTable+i],logT,accel);
+            cooling += density*pow(10.0,logLambda);
+        }
+    }
+    return cooling;
+}
 #endif
 
 /* Gnat & Ferland (2012), Table 1: each coefficient multiplies n_e n_element. */
@@ -99,11 +121,15 @@ static double CoolingRateWithSpline(const StructEQCData *state, gsl_spline *cons
 
 #ifndef EQC_CIE_TRACKED_ONLY
     const double weight = UntrackedCoolingWeight(inputLogT);
-    const double nH = state->n[ipHYDROGEN];
-    if(!isfinite(nH) || nH < 0.0) return NAN;
-    if(weight > 0.0 && nH > 0.0){
-        const double logLambda = gsl_spline_eval(spline[UntrackedTable],tableLogT,&accel);
-        cooling += weight*(state->Z/ASPLUND_2009_SOLAR_METALLICITY)*nH*pow(10.0,logLambda);
+    if(state->useCIESupplementAbundances){
+        if(weight > 0.0) cooling += weight*SupplementCooling(state,spline,tableLogT,&accel);
+    }else{
+        const double nH = state->n[ipHYDROGEN];
+        if(!isfinite(nH) || nH < 0.0) return NAN;
+        if(weight > 0.0 && nH > 0.0){
+            const double logLambda = gsl_spline_eval(spline[UntrackedTable],tableLogT,&accel);
+            cooling += weight*(state->Z/ASPLUND_2009_SOLAR_METALLICITY)*nH*pow(10.0,logLambda);
+        }
     }
 #endif
 
