@@ -289,6 +289,85 @@ static void CheckMolecularNonequilibrium(void)
     EQCLibSetRunParamH2Formation(false,1.0);
 }
 
+static void CheckSeparateCosmicRayScale(void)
+{
+    StructEQCData initial = InitialSolarCell();
+    const double nH = initial.n[ipHYDROGEN];
+    initial.T = 6000.0;
+    initial.G0 = 1.0;
+    initial.X0 = 1.0;
+    initial.Nt = 1.e20;
+    initial.Z = 0.0134;
+    initial.Zd = 0.01;
+    initial.dt = 1.e5*YEAR_CGS;
+    initial.nion[ipHYDROGEN] = 0.005*nH;
+    initial.nmol[ipH2] = 0.05*nH;
+    initial.natom[ipHYDROGEN] = nH-initial.nion[ipHYDROGEN]-2.0*initial.nmol[ipH2];
+    SetCellThermodynamics(&initial);
+
+    EQCLibSetRunParamCosmicRayIonization(true);
+    EQCLibSetRunParamSoftXrayIonization(true);
+    EQCLibSetRunParamH2Formation(true,1.0);
+    EQCLibSetRunParamGrainSurfaceProcesses(true);
+    EQCLibSetRunParamDustAttenuation(true);
+    assert(EQCLibSetRunParamH2CosmicRayDissociationRate(1.3626e-17) == EQC_SUCCESS);
+    assert(EQCLibSetRunParamCosmicRayHeatingModel(EQC_CR_HEATING_B) == EQC_SUCCESS);
+
+    /* At fixed composition only the selected direct heating channel changes. */
+    StructEQCData combined = initial, split = initial;
+    split.useCosmicRayScale = true;
+    assert(EQCLibCalculateCoolingHeatingRates(&combined) == EQC_SUCCESS);
+    assert(combined.H_CR > 0.0 && combined.H_XR > 0.0);
+    assert(EQCLibCalculateCoolingHeatingRates(&split) == EQC_SUCCESS);
+    assert(split.H_CR == 0.0 && split.H_XR == combined.H_XR);
+    split.cosmicRayScale = 1.0;
+    split.X0 = 0.0;
+    assert(EQCLibCalculateCoolingHeatingRates(&split) == EQC_SUCCESS);
+    assert(split.H_CR == combined.H_CR && split.H_XR == 0.0);
+
+    const EQCLibChemistryMode modes[] = {
+        EQC_CHEMISTRY_EQUILIBRIUM, EQC_CHEMISTRY_NONEQUILIBRIUM, EQC_CHEMISTRY_H2_NONEQUILIBRIUM
+    };
+    const double invalidScales[] = {-1.0,NAN,INFINITY};
+    for(size_t i=0;i<sizeof modes/sizeof modes[0];i++){
+        combined = initial;
+        split = initial;
+        split.useCosmicRayScale = true;
+        split.cosmicRayScale = 1.0;
+        assert(EQCLibTryAdvanceCell(&combined,accuracy,modes[i]) == EQC_SUCCESS);
+        assert(EQCLibTryAdvanceCell(&split,accuracy,modes[i]) == EQC_SUCCESS);
+        assert(split.nmol[ipH2] == combined.nmol[ipH2] && split.nel == combined.nel);
+        assert(split.T == combined.T && split.U == combined.U);
+        split = initial;
+        split.useCosmicRayScale = true;
+        split.cosmicRayScale = 10.0;
+        assert(EQCLibTryAdvanceCell(&split,accuracy,modes[i]) == EQC_SUCCESS);
+        assert(split.nmol[ipH2] != combined.nmol[ipH2] && split.nel != combined.nel);
+        for(size_t j=0;j<sizeof invalidScales/sizeof invalidScales[0];j++){
+            split = initial;
+            split.useCosmicRayScale = true;
+            split.cosmicRayScale = invalidScales[j];
+            CheckUnchanged(&split,accuracy,modes[i],EQC_INVALID_INPUT);
+        }
+    }
+
+    /* T and shielding fixed, with only CRs to ionize and dissociate the gas. */
+    StructEQCData molecular = InitialCell();
+    molecular.T = 100.0;
+    molecular.X0 = 0.0;
+    molecular.useCosmicRayScale = true;
+    molecular.nion[ipHYDROGEN] = 0.0;
+    molecular.nmol[ipH2] = 0.4*molecular.n[ipHYDROGEN];
+    molecular.natom[ipHYDROGEN] = molecular.n[ipHYDROGEN]-2.0*molecular.nmol[ipH2];
+    SetCellThermodynamics(&molecular);
+    split = molecular;
+    split.cosmicRayScale = 10.0;
+    assert(EQCLibTryAdvanceHydrogenChemistry(&molecular,accuracy) == EQC_SUCCESS);
+    assert(EQCLibTryAdvanceHydrogenChemistry(&split,accuracy) == EQC_SUCCESS);
+    assert(molecular.nel == 0.0 && split.nel > 0.0);
+    assert(split.nmol[ipH2] < molecular.nmol[ipH2]);
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -299,6 +378,7 @@ int main(int argc, char **argv)
     CheckSilicon();
     CheckCOCompatibility();
     CheckMolecularNonequilibrium();
+    CheckSeparateCosmicRayScale();
     puts("Common thermochemistry updates and chemistry mode configuration checks passed.");
     return 0;
 }
