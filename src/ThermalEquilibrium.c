@@ -276,7 +276,7 @@ static EQCLibStatus SolveThermalState(const StructEQCData *initial, double times
                                       bool fixedMolecularHydrogen)
 {
     if(initial == NULL || !isfinite(initial->U) || initial->U <= 0.0 ||
-       !isfinite(initial->Rho) || initial->Rho <= 0.0)
+       !isfinite(initial->Rho) || initial->Rho <= 0.0 || !CEQValidH2FormationScale(initial))
         return EQC_INVALID_INPUT;
 
     double temperature = initial->T;

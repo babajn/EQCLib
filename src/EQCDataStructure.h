@@ -91,5 +91,9 @@ typedef struct StructEQCData_tag{
        finite, nonnegative cosmicRayScale, including zero. */
     bool useCosmicRayScale;
     double cosmicRayScale;
+    /* Per-cell multiplier of the run's grain H2 formation coefficient.
+       Zero uses the run coefficient unchanged. Otherwise supply a positive
+       finite multiplier. The same multiplier applies to formation heating. */
+    double h2FormationScale;
 } StructEQCData;
 #endif

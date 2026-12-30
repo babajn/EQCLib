@@ -1,6 +1,7 @@
 #ifndef CEQ_MOLECULE_CHEMISTRY_H
 #define CEQ_MOLECULE_CHEMISTRY_H
 
+#include <math.h>
 #include "EQCDataStructure.h"
 #include "TemperatureTable.h"
 
@@ -12,6 +13,10 @@ double VisualExtinction(double Ntot, double Zd);
 double DustShieldingFactorFUV(double Ntot, double Zd);
 
 double H2FormationRate(double T, double Zd, double Tdust);
+double CEQH2FormationRate(const StructEQCData *state, double Tdust);
+static inline bool CEQValidH2FormationScale(const StructEQCData *state){
+    return isfinite(state->h2FormationScale) && state->h2FormationScale >= 0.0;
+}
 double H2DopplerWidth(double T);
 double H2SelfShieldingFactor(double N2, double b5);
 double H2PhotoDissociationRate(double G0, double Nt, double N2, double b5, double Zd);

@@ -399,7 +399,7 @@ static void RefreshMolecularHydrogenCoefficients(const StructEQCData *state,
                                                  CEQMolecularHydrogenCoefficients *h2,
                                                  const CEQTemperaturePoint *point){
     const double dustTemperature = EffectiveDustTemperature(state);
-    h2->formation = state->n[ipHYDROGEN]*H2FormationRate(state->T,state->Zd,dustTemperature);
+    h2->formation = state->n[ipHYDROGEN]*CEQH2FormationRate(state,dustTemperature);
     h2->doppler = H2DopplerWidth(state->T);
     h2->collision = CEQH2DissociationCoefficientsWithTemperatureTable(state->T,point);
 }
@@ -1081,7 +1081,7 @@ void EquilibriumHydrogenFractionalAbundance(StructEQCData *PhydroPP){
     double HIItoHI    = (dnHI_phot + dnHI_coli + dnHI_cr + dnHI_xr)/(dnHII_rec + dnHII_dust);
     double fHII, fHI, fH2;
     if(EQCLibRunParameters.UseH2Formation==true){
-        double dnH2_form  = nH*H2FormationRate(T,Zd,Tdust);
+        double dnH2_form  = nH*CEQH2FormationRate(PhydroPP,Tdust);
         double dnH2_diss  = H2PhotoDissociationRate(G0,Ntot,Nh2,b5,Zd);
         double dnH2_dest  = H2CollisionalDissociationRate(T,nH,nHI,nH2,ne);
         double H2toHI     = dnH2_form/(dnH2_diss + CEQH2CosmicRayDissociationRate(CEQCosmicRayScale(PhydroPP)) + dnH2_dest);

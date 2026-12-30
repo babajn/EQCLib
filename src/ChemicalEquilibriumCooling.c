@@ -382,7 +382,7 @@ static int CalculateCoolingHeatingRates(StructEQCData *PhydroPP, bool nonEquilib
                                         const CEQTemperaturePoint *point, double uvbHeating, const CEQUVBRates *uvb){
 
     if(PhydroPP == NULL || !isfinite(PhydroPP->T) || PhydroPP->T <= 0.0 ||
-       !CEQValidCosmicRayScale(PhydroPP)) return EQC_INVALID_INPUT;
+       !CEQValidCosmicRayScale(PhydroPP) || !CEQValidH2FormationScale(PhydroPP)) return EQC_INVALID_INPUT;
     if(!isfinite(uvbHeating) || uvbHeating < 0.0) return EQC_INVALID_INPUT;
     PhydroPP->L_res = nonEquilibrium ? 0.0 : CoolingRateCIE(PhydroPP);
     if(!isfinite(PhydroPP->L_res)) return EQC_INVALID_INPUT;

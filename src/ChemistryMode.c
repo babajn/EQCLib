@@ -9,6 +9,7 @@
 #include "ChemicalEquilibriumCooling.h"
 #include "CoolingHeatingRates.h"
 #include "CosmicRay.h"
+#include "MoleculeChemistry.h"
 
 EQCLibStatus EQCLibTryParseChemistryMode(const char *value, EQCLibChemistryMode *mode)
 {
@@ -88,6 +89,7 @@ static EQCLibStatus AdvanceCell(StructEQCData *state, double accuracy, EQCLibChe
                                 struct CEQUVBEquilibriumStats *stats)
 {
     if(!state || !isfinite(state->dt) || state->dt < 0.0 || !CEQValidCosmicRayScale(state) ||
+       !CEQValidH2FormationScale(state) ||
        !isfinite(accuracy) || accuracy <= 0.0 || accuracy >= 1.0 ||
        (mode != EQC_CHEMISTRY_EQUILIBRIUM && mode != EQC_CHEMISTRY_NONEQUILIBRIUM &&
         mode != EQC_CHEMISTRY_H2_NONEQUILIBRIUM)) return EQC_INVALID_INPUT;
