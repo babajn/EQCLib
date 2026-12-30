@@ -560,7 +560,8 @@ static int SolveChemicalEquilibrium(StructEQCData *state, double accuracy, const
                                     bool fixedMolecularHydrogen)
 {
     if(!state || !isfinite(accuracy) || accuracy <= 0.0 || accuracy >= 1.0 ||
-            !isfinite(state->T) || state->T <= 0.0 || !CEQValidCosmicRayScale(state)) return EQC_INVALID_INPUT;
+            !isfinite(state->T) || state->T <= 0.0 || !CEQValidCosmicRayScale(state) ||
+            !CEQValidH2FormationScale(state)) return EQC_INVALID_INPUT;
 
     const double conditions[] = {state->G0, state->X0, state->NLyn, state->Nt, state->Z, state->Zd};
     for(unsigned int i=0;i<sizeof(conditions)/sizeof(conditions[0]);i++){

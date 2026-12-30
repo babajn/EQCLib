@@ -1091,6 +1091,49 @@ static void CheckIonizingFluxNeedsHIIRegion(void)
     EQCLibRunParameters = saved;
 }
 
+static void CheckCellH2FormationScale(void)
+{
+    const StructEQCData initial = GasState(100.0,100.0,1.0e20);
+    const double globalScale = 2.0;
+    const double scales[] = {0.0,0.25,3.0};
+    const EQCLibChemistryMode modes[] = {
+        EQC_CHEMISTRY_EQUILIBRIUM, EQC_CHEMISTRY_NONEQUILIBRIUM, EQC_CHEMISTRY_H2_NONEQUILIBRIUM
+    };
+    for(size_t i=0; i<sizeof scales/sizeof scales[0]; i++){
+        const double scale = scales[i];
+        const double combined = globalScale*(scale == 0.0 ? 1.0 : scale);
+        for(size_t mode=0; mode<sizeof modes/sizeof modes[0]; mode++){
+            StructEQCData local = initial;
+            local.h2FormationScale = scale;
+            EQCLibSetRunParamH2Formation(true,globalScale);
+            assert(EQCLibTryAdvanceCell(&local,1.0e-5,modes[mode]) == EQC_SUCCESS);
+            assert(local.h2FormationScale == scale && EQCLibRunParameters.CpForH2 == globalScale);
+            const double heating = HeatingH2Formation(&local);
+
+            StructEQCData reference = initial;
+            EQCLibSetRunParamH2Formation(true,combined);
+            assert(EQCLibTryAdvanceCell(&reference,1.0e-5,modes[mode]) == EQC_SUCCESS);
+            assert(local.nmol[ipH2] > 0.0 && local.nmol[ipH2] == reference.nmol[ipH2]);
+            assert(local.U == reference.U && local.H_H2 == reference.H_H2);
+            assert(heating > 0.0 && heating == HeatingH2Formation(&reference));
+        }
+    }
+    EQCLibSetRunParamH2Formation(true,globalScale);
+    const double invalidScales[] = {-1.0,NAN,INFINITY};
+    for(size_t i=0; i<sizeof invalidScales/sizeof invalidScales[0]; i++){
+        StructEQCData invalid = initial;
+        invalid.h2FormationScale = invalidScales[i];
+        assert(EQCLibTryAdvanceCell(&invalid,1.0e-5,EQC_CHEMISTRY_H2_NONEQUILIBRIUM) == EQC_INVALID_INPUT);
+        assert(EQCLibChemicalReactionEquilibrium(&invalid,1.0e-8) == EQC_INVALID_INPUT);
+        assert(EQCLibTryAdvanceHydrogenThermochemistry(&invalid,1.0e-5) == EQC_INVALID_INPUT);
+        assert(EQCLibCalculateCoolingHeatingRates(&invalid) == EQC_INVALID_INPUT);
+        double rate;
+        assert(EQCLibTryNetCoolingRateFixedH2(&invalid,&rate) == EQC_INVALID_INPUT);
+        assert(invalid.U == initial.U && invalid.nmol[ipH2] == initial.nmol[ipH2]);
+    }
+    EQCLibSetRunParamH2Formation(false,1.0);
+}
+
 static void CheckPhotoionization(const char *pegaseDirectory)
 {
     const double unattenuated = CIFUVPhotoionizationRate(1.7,0.0);
@@ -1159,6 +1202,7 @@ int main(int argc, char **argv)
     CheckAtomicEquilibrium();
     CheckDustThermalRateLimits();
     CheckH2RateReferences();
+    CheckCellH2FormationScale();
     CheckHeIIIRecombinationCooling();
     CheckIonizedGasEquationOfState();
     CheckFailureStatus();

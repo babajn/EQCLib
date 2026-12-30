@@ -82,6 +82,7 @@ static EQCLibStatus SetInitialHydroDataWolfireTest(double G0, double Nt, double 
     PhydroPP->useCIESupplementAbundances = false;
     PhydroPP->useCosmicRayScale = false;
     PhydroPP->cosmicRayScale = 0.0;
+    PhydroPP->h2FormationScale = 0.0;
     memset(PhydroPP->nCIESupplement,0,sizeof(PhydroPP->nCIESupplement));
     PhydroPP->G0 = G0;
     PhydroPP->Nt = Nt;  // [H/cm2]

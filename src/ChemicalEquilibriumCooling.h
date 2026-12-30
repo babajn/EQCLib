@@ -27,6 +27,7 @@ extern "C" {
 //#include "HIIregionLineCooling.h"
 
 #define EQCLIB_HAS_SEPARATE_COSMIC_RAY_SCALE 1
+#define EQC_HAS_CELL_H2_FORMATION_SCALE 1
 #define EQC_DIAGNOSTIC_DIRECTORY "./EQCooling"
 
 extern struct StructEQCLibParameters_tag{
@@ -151,7 +152,8 @@ void EQCLibSetRunParamSoftXrayIonization(bool Use);
    The CIE rate extrapolates above 10^8 K with sqrt(T) scaling up to 10^9 K.
    Higher temperatures are outside the supported range when using CIE. */
 void EQCLibSetRunParamCIEResonanceCooling(bool Use);
-/* Cp multiplies the Glover & Jappsen (2007) grain H2 formation coefficient. */
+/* Cp multiplies the Glover & Jappsen (2007) grain H2 formation coefficient.
+   Each cell's optional h2FormationScale multiplies Cp. */
 void EQCLibSetRunParamH2Formation(bool Use, double Cp);
 void EQCLibSetRunParamCOFormation(bool Use, double Cp);
 

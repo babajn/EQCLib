@@ -228,16 +228,25 @@ double DustShieldingFactorFUV(double Ntot, double Zd){
 //  Note that the clumping factor is expected to approach 1 as the
 //  resosulution does ~100pc.
 //   e.g. Cp = 30 (Krumholz & Gnedin, 2009)
-double H2FormationRate(double T, double Zd, double Tdust){
+static double GrainH2FormationRate(double T, double Zd, double Tdust, double Cp){
     /* Glover & Jappsen (2007), Table 3, reaction 60. */
 #ifdef EQC_H2_LEGACY_FORMATION
     const double coefficient = 3.0e-17;  /* CHIMES comparison reference build */
 #else
     const double coefficient = 3.0e-18;
 #endif
-    const double Cp = EQCLibRunParameters.CpForH2;
     const double sticking = 1.0/(1.0 + 4.e-2*sqrt(T+Tdust) + 2.e-3*T + 8.e-6*SQ(T));
     return coefficient*Cp*sqrt(T)*(Zd/Zsol)*sticking/(1.0 + 1.e+4*exp(-600.0/Tdust));
+}
+
+double H2FormationRate(double T, double Zd, double Tdust){
+    return GrainH2FormationRate(T,Zd,Tdust,EQCLibRunParameters.CpForH2);
+}
+
+double CEQH2FormationRate(const StructEQCData *state, double Tdust){
+    const double scale = state->h2FormationScale;
+    const double Cp = EQCLibRunParameters.CpForH2;
+    return GrainH2FormationRate(state->T,state->Zd,Tdust,scale == 0.0 ? Cp : scale*Cp);
 }
 
 double H2DopplerWidth(double T){
@@ -751,7 +760,7 @@ static double HeatingH2(const StructEQCData *state, unsigned int processes, cons
         heating += FUVPumpingHeatingFactorDB96*3.2e-12*photoRate*nH2*nH/criticalDenominator;
     if(processes & H2HeatFormation){
         const double Td = EffectiveDustTemperature(state);
-        heating += 7.2e-12*H2FormationRate(T,state->Zd,Td)*nHI*SQ(nH)/criticalDenominator;
+        heating += 7.2e-12*CEQH2FormationRate(state,Td)*nHI*SQ(nH)/criticalDenominator;
     }
     return heating;
 }

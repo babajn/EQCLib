@@ -306,7 +306,8 @@ typedef enum { FixedHydrogen, FixedHydrogenHelium, FixedHydrogenHeliumOxygen } F
 static EQCLibStatus AdvanceChemistry(StructEQCData *state, double accuracy, bool evolveEnergy, FixedTemperatureNetwork network)
 {
     if(!state || !isfinite(accuracy) || accuracy <= 0.0 || accuracy >= 1.0 ||
-       !isfinite(state->dt) || state->dt < 0.0 || !CEQValidCosmicRayScale(state))
+       !isfinite(state->dt) || state->dt < 0.0 || !CEQValidCosmicRayScale(state) ||
+       !CEQValidH2FormationScale(state))
         return EQC_INVALID_INPUT;
     if(evolveEnergy ? (!isfinite(state->U) || state->U <= 0.0 ||
                        !isfinite(state->Rho) || state->Rho <= 0.0 || !ValidRate(state->Z)) :
